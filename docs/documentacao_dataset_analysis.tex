@@ -1,0 +1,148 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\title{Documentação - Análise e Pré-processamento\\
+\large Credit Risk Dataset}
+\author{Lógica para Computação}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Objetivo}
+
+Este documento descreve as etapas realizadas no notebook
+\texttt{dataset\_analysis.ipynb}, responsável pela inspeção,
+análise exploratória e preparação inicial do \textit{Credit Risk Dataset}.
+O objetivo é gerar uma versão processada dos dados para utilização
+posterior no treinamento de uma árvore de decisão.
+
+\section{Descrição do conjunto de dados}
+
+O conjunto utilizado é o \textit{Credit Risk Dataset}, disponibilizado
+originalmente no Kaggle. O arquivo CSV utilizado no projeto pode ser
+obtido pelo seguinte endereço:
+
+\begin{center}
+\url{https://raw.githubusercontent.com/mahesh735-ai/Loan-Default-Risk-Prediction/main/credit_risk_dataset.csv}
+\end{center}
+
+O dataset original contém 32.581 registros e
+12 colunas. As variáveis descrevem características dos solicitantes,
+informações sobre os empréstimos e o histórico de crédito.
+
+A variável-alvo é \texttt{loan\_status}, definida da seguinte forma:
+\begin{itemize}[noitemsep]
+    \item \texttt{0}: ausência de inadimplência;
+    \item \texttt{1}: ocorrência de inadimplência.
+\end{itemize}
+
+Para a aplicação proposta, a previsão da classe 0 será interpretada como
+aprovação do empréstimo, enquanto a previsão da classe 1 será interpretada
+como negação.
+
+\section{Inspeção e análise exploratória}
+
+Inicialmente, o notebook carrega o arquivo CSV com Pandas e examina
+sua estrutura. São verificadas as dimensões do conjunto, as primeiras e
+últimas observações, os tipos das colunas, informações gerais e
+estatísticas descritivas.
+
+Em seguida, é analisada a distribuição da variável-alvo
+\texttt{loan\_status}. São calculadas as quantidades e proporções de
+observações de cada classe, além de ser gerado um gráfico de contagem.
+Essa etapa permite observar a distribuição entre registros sem
+inadimplência e com inadimplência.
+
+Também são verificadas a quantidade de valores ausentes por coluna e
+a quantidade de registros duplicados.
+
+\subsection{Análise das variáveis}
+
+As variáveis são separadas em dois grupos para facilitar a inspeção:
+
+\begin{itemize}
+    \item \textbf{Numéricas:} são examinadas por meio de histogramas e
+    diagramas de caixa (\textit{boxplots}), permitindo observar suas
+    distribuições e identificar possíveis valores extremos.
+    \item \textbf{Categóricas:} são examinadas por meio de gráficos de
+    frequência, permitindo visualizar a quantidade de ocorrências de
+    cada categoria.
+\end{itemize}
+
+O notebook também inspeciona especificamente valores elevados nas variáveis \texttt{person\_age} e \texttt{person\_emp\_length}, como parte
+da identificação de possíveis inconsistências.
+
+\section{Pré-processamento}
+
+Após a análise exploratória, são aplicadas as seguintes operações:
+
+\begin{enumerate}
+    \item \textbf{Valores ausentes:} são removidas as linhas que possuem
+    pelo menos um valor ausente, utilizando \texttt{dropna()}.
+    \item \textbf{Duplicatas:} são removidos os registros duplicados,
+    utilizando \texttt{drop\_duplicates()}.
+    \item \textbf{Variável binária:} a variável
+    \texttt{cb\_person\_default\_on\_file} é codificada como
+    \texttt{N = 0} e \texttt{Y = 1}.
+    \item \textbf{Variável ordinal:} a variável \texttt{loan\_grade} é
+    convertida em valores inteiros, representando os níveis de
+    classificação de risco.
+    \item \textbf{Variáveis nominais:} as variáveis
+    \texttt{person\_home\_ownership} e \texttt{loan\_intent} são
+    convertidas em colunas binárias por meio da técnica
+    \textit{One-Hot Encoding}, utilizando \texttt{pandas.get\_dummies()}.
+    \item \textbf{Valores inconsistentes:} são removidas observações
+    com idade igual ou superior a 110 anos ou tempo de emprego igual
+    ou superior a 90 anos.
+\end{enumerate}
+
+\section{Exportação do dataset processado}
+
+Ao final do notebook, o conjunto resultante é exportado em formato CSV
+para:
+
+\begin{center}
+\texttt{data/processed/credit\_risk\_processed.csv}
+\end{center}
+
+Essa versão será utilizada nas etapas posteriores do projeto, especialmente na separação
+dos conjuntos de treinamento e teste e no treinamento da árvore de
+decisão.
+
+\section{Resultados produzidos}
+
+Durante a execução, o notebook gera gráficos para apoiar a análise
+exploratória. As figuras são salvas no diretório
+\texttt{results/figures/}, incluindo:
+
+\begin{itemize}[noitemsep]
+    \item \texttt{distribution\_target.png}: distribuição da variável-alvo;
+    \item \texttt{distribution\_numerical\_cols.png}: distribuições e
+    diagramas de caixa das variáveis numéricas;
+    \item \texttt{distribution\_categorical\_cols.png}: frequências das
+    variáveis categóricas.
+\end{itemize}
+
+\section{Conclusão}
+Portanto, foi realizada uma análise e um pré-processamento do dataset original. Essa etapa permitiu compreender melhor o conjunto de dados e prepará-lo de forma adequada para as etapas posteriores do projeto.
+
+\end{document}
