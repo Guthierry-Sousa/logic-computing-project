@@ -1,0 +1,135 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\title{Documentação - Decision Tree}
+\author{Lógica para Computação}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Objetivo}
+
+Este documento descreve as etapas realizadas no notebook \texttt{decision\_tree.ipynb}, responsável pela divisão do dataset, treinamento, avaliação e exportação do modelo. O objetivo é treinar e avaliar uma \textit{decision tree} para posterior utilização de suas regras lógicas.
+
+\section{Preparação dos dados}
+
+Inicialmente, após o carregamento do dataset, os dados foram divididos em X (features) e y (target). Em seguida, os dados foram separados em treino (\textit{X\_train} e \textit{y\_train}), utilizados para treinar e selecionar o modelo durante o treinamento, e teste (\textit{X\_test} e \textit{y\_test}), utilizados para avaliar o modelo selecionado em dados não vistos anteriormente.\\
+A proporção utilizada foi de 80\% para dados de treino e 20\% para dados de teste.
+
+\section{Treinamento}
+
+Foram treinados três modelos de \textit{DecisionTreeClassifier} da biblioteca \textit{scikit-learn} com diferentes profundidades (max\_depth). Para comparar os modelos, foi utilizada validação cruzada com 3 partições, tendo o \textit{recall} como métrica de avaliação.:
+
+\begin{table}[H]
+    \centering
+    \caption{Resultados dos modelos de Decision Tree}
+    \label{tab:decision-tree-results}
+    \begin{tabular}{lccccc}
+        \toprule
+        Modelo & Max Depth & recall médio \\
+        \midrule
+        Modelo 1 & None & 0,75 \\
+        Modelo 2 & 3  & 0,57 \\
+        Modelo 3 & 5  & 0,67 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Apesar do \textbf{Modelo 1} ter apresentado o melhor desempenho em relação ao \textit{recall}, foi escolhido o \textbf{Modelo 3} para as etapas seguintes. A escolha busca um equilíbrio entre desempenho e interpretabilidade, uma vez que a maior profundidade permite representar decisões mais complexas, mas também resulta em uma árvore mais complexa e com mais regras.
+
+\section{Avaliação}
+
+Após a escolha do modelo, foi realizada a avaliação nos dados de teste, resultando nos seguintes valores:
+
+\begin{table}[H]
+    \centering
+    \caption{Resultados do modelo final}
+    \label{tab:results-final}
+    \begin{tabular}{lcccc}
+        \toprule
+        Modelo & Accuracy & Recall & F1-score & Precision \\
+        \midrule
+        Decision Tree & 0,93 & 0,69 & 0,81 & 0,96 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+E a seguinte matrix de confusão foi gerada:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.65\textwidth]{../results/figures/confusion_matrix.png}
+    \caption{Matriz de confusão do modelo final}
+    \label{fig:confusion-matrix}
+\end{figure}
+
+\section{Interpretação dos resultados}
+
+Após a avaliação do modelo e a análise das métricas, buscou-se compreender como a \textit{decision tree} realiza suas classificações e quais características possuem maior influência em suas decisões.
+
+\paragraph{Importância das variáveis.} As árvores de decisão constroem sua estrutura a partir de divisões sucessivas dos dados, selecionando as variáveis e os pontos de corte que melhor separam as classes. Esse processo busca reduzir a impureza dos nós, podendo utilizar critérios como o índice de Gini ou a entropia.
+
+Dessa forma, foi analisada a importância de cada \textit{feature} (característica), com o objetivo de identificar aquelas que mais contribuíram para as divisões realizadas pelo modelo.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.70\textwidth]{../results/figures/feature_importances.png}
+    \caption{Importância das variáveis}
+    \label{fig:feature-importance}
+\end{figure}
+
+Assim, as variáveis mais importantes foram: \textit{loan\_percent\_income}, \textit{loan\_grade} e \textit{person\_home\_ownership\_RENT}.
+
+Dessa forma, observa-se que as decisões da árvore foram influenciadas principalmente por características relacionadas ao comprometimento da renda com o empréstimo, à classificação de risco do crédito e à condição de moradia do solicitante.
+
+\paragraph{Principais regras.} Também foram analisadas as principais decisões tomadas pela árvore. Entre elas, destacam-se:
+
+\begin{itemize}
+\item Comprometimento da renda: solicitantes cujo empréstimo representa mais de 31\% da renda anual apresentam maior tendência à classificação como inadimplentes, especialmente quando possuem moradia alugada.
+
+\item Condição de moradia: a condição de moradia alugada aparece em diferentes caminhos que levam à classificação de inadimplência, principalmente quando combinada com alto comprometimento da renda ou maior classificação de risco.
+
+\item Renda do solicitante: a árvore também utiliza a renda anual como critério de decisão, identificando situações em que rendas mais baixas, combinadas com outras características, levam à classificação de inadimplência.
+
+\end{itemize}
+
+ \section{Visualização da árvore}
+
+Para facilitar a interpretação do modelo, foi gerada uma representação gráfica da árvore de decisão, permitindo visualizar sua estrutura, as condições utilizadas em cada divisão e as classificações realizadas nas folhas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{../results/figures/tree.png}
+    \caption{Visualização da árvore de decisão treinada}
+    \label{fig:decision-tree}
+\end{figure}
+
+\section{Conclusão}
+
+Neste documento, foram apresentadas as etapas de treinamento, avaliação e interpretação do modelo de \textit{Decision Tree}. A análise permitiu identificar as variáveis de maior importância e extrair regras que representam os critérios utilizados pelo modelo em suas classificações.
+
+Por fim, o modelo treinado foi exportado para utilização nas próximas etapas do projeto.
+
+\end{document}
