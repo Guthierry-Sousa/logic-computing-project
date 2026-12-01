@@ -1,0 +1,90 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\title{Documentação - Tree Rules}
+\author{Lógica para Computação}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Objetivo}
+
+Este documento descreve as etapas realizadas no notebook
+\texttt{tree\_rules.ipynb}, responsável pela extração e conversão das
+regras da \textit{Decision Tree}. O objetivo é obter as regras de decisão
+do modelo para posterior representação na linguagem do Z3.
+
+\section{Inspeção Inicial}
+
+Inicialmente, o notebook realiza o carregamento do modelo de
+\textit{Decision Tree} e a análise de alguns aspectos de sua estrutura,
+como o número de nós, o número de folhas e o número de \textit{features}.
+Essa etapa permite verificar a integridade do modelo antes da extração
+das regras.
+
+\section{Extração das Regras}
+
+Posteriormente, foram extraídos os caminhos da árvore, em que cada
+caminho representa um conjunto de condições que leva a uma folha do
+modelo. Para isso, foi utilizada a função \texttt{extract\_rules}.
+
+Em seguida, os caminhos extraídos foram convertidos para uma
+representação textual no formato de regras SE--ENTÃO por meio da função
+\texttt{rule\_to\_text}. Cada regra contém as condições necessárias para
+alcançar uma determinada folha e a respectiva classe prevista pelo modelo.
+
+\begin{table}[H]
+    \centering
+    \caption{Exemplos de regras extraídas da árvore de decisão}
+    \label{tab:decision-rules}
+    \begin{tabular}{p{0.9\textwidth}}
+        \toprule
+
+        \textbf{Regra 1} \\[2mm]
+        \textbf{SE} $loan\_percent\_income > 0{,}31$ \textbf{E}
+        $person\_home\_ownership\_RENT > 0{,}50$ \\
+        \textbf{ENTÃO} $loan\_status = 1$ (inadimplente) \\[4mm]
+
+        \textbf{Regra 2} \\[2mm]
+        \textbf{SE} $loan\_percent\_income \leq 0{,}31$ \textbf{E}
+        $loan\_grade > 3{,}50$ \textbf{E}
+        $person\_emp\_length \leq 2{,}50$ \textbf{E}
+        $person\_home\_ownership\_RENT > 0{,}50$ \\
+        \textbf{ENTÃO} $loan\_status = 1$ (inadimplente) \\[4mm]
+
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Conclusão}
+
+Neste documento, foram apresentadas as etapas de carregamento,
+extração e conversão das regras do modelo de \textit{Decision Tree}.
+Essa etapa permitiu obter uma representação estruturada das decisões
+realizadas pelo modelo, preparando-as para a posterior conversão em
+restrições lógicas utilizando o Z3.
+
+Por fim, as regras extraídas foram exportadas em formato JSON para
+posterior utilização nas etapas seguintes do projeto.
+
+\end{document}
