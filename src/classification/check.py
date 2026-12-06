@@ -42,10 +42,10 @@ def check_possible_classes(sample, variables, domains, categorical_constraints, 
     solver.pop()
 
     if result_0 == sat and result_1 == unsat:
-        status = 'solicitação aprovada'
+        status = 'solicitação aprovada (baixo risco de inadimplência)'
 
     elif result_0 == unsat and result_1 == sat:
-        status = 'solicitação reprovada'
+        status = 'solicitação reprovada (alto risco de inadimplência)'
 
     elif result_0 == sat and result_1 == sat:
         status = 'ambiguous'
