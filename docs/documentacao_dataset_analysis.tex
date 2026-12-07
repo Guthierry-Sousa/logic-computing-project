@@ -113,6 +113,7 @@ Após a análise exploratória, são aplicadas as seguintes operações:
     \item \textbf{Valores inconsistentes:} são removidas observações
     com idade igual ou superior a 110 anos ou tempo de emprego igual
     ou superior a 90 anos.
+    \item \textbf{Modificação de loan\_percent\_income :} a variável \texttt{loan\_percent\_income} foi modificada para respeitar a restrição $loan\_percent\_income = \frac{loan\_amnt}{person\_income}$, que antes não era respeitada no dataset.
 \end{enumerate}
 
 \section{Exportação do dataset processado}

@@ -131,21 +131,6 @@ Modelo = 1 & 0 & 4360 \\
 Portanto, as classificações do Z3 são idênticas às da árvore para todo o
 conjunto de dados.
 
-\section{Compatibilidade do dataset com a restrição relacional}
-
-O notebook verifica se os registros do dataset satisfazem a restrição
-relacional. Para cada amostra, são fixados todos os valores e testadas
-primeiro as restrições de domínio e categóricas e, em seguida, as
-relacionais. Quando uma amostra viola a restrição relacional, são
-registrados os valores de \texttt{loan\_amnt}, \texttt{person\_income} e
-\texttt{loan\_percent\_income}, a razão calculada entre
-\texttt{loan\_amnt} e \texttt{person\_income} e a diferença em relação ao
-valor armazenado. O resultado é exportado em:
-
-\begin{center}
-\texttt{results/relational\_incompatibilities.csv}
-\end{center}
-
 \section{Funcionalidades}
 
 \subsection{Checagem de classes possíveis}
