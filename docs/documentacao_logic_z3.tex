@@ -1,0 +1,249 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\title{Documentação - Lógica com Z3\\
+\large Credit Risk Dataset}
+\author{Lógica para Computação}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Objetivo}
+
+Este documento descreve as etapas realizadas no notebook
+\texttt{logic\_z3.ipynb}, responsável por traduzir a árvore de decisão
+treinada sobre o \textit{Credit Risk Dataset} para fórmulas lógicas
+utilizando o solver \textit{Z3}. O objetivo é validar essa tradução e
+disponibilizar funcionalidades de consulta sobre solicitações de
+empréstimo, tais como verificação das classes possíveis, identificação
+de informações faltantes, explicações contrafactuais e consultas de
+otimização.
+
+Conforme definido na etapa anterior do projeto, a classe 0 representa
+baixo risco de inadimplência e a classe 1 representa alto risco de
+inadimplência.
+
+\section{Modelagem lógica}
+
+\subsection{Variáveis}
+
+A partir das colunas do dataset, excluindo-se \texttt{loan\_status}, é
+criado um dicionário que associa o nome de cada \textit{feature} a uma
+variável do Z3 com o tipo correspondente.
+
+\subsection{Restrições}
+
+Três grupos de restrições são construídos:
+
+\begin{itemize}
+    \item \textbf{Domínios:} limitam os valores admissíveis de cada
+    variável. Por exemplo, uma amostra com \texttt{person\_age = 15}
+    é considerada incompatível com os domínios;
+    \item \textbf{Categóricas:} garantem a consistência das variáveis
+    originadas do \textit{One-Hot Encoding}
+    (\texttt{person\_home\_ownership} e \texttt{loan\_intent});
+    \item \textbf{Relacionais:} expressam a relação entre as variáveis
+    \texttt{loan\_amnt}, \texttt{person\_income} e
+    \texttt{loan\_percent\_income}.
+\end{itemize}
+
+\subsection{Conversão das regras}
+
+Cada condição da forma \texttt{[variável, operador, limiar]} é
+convertida em uma expressão do Z3 pela função \texttt{condition\_to\_z3}.
+As condições de um mesmo caminho são combinadas por conjunção
+(\texttt{And}) pela função \texttt{rule\_to\_z3}, resultando em uma
+fórmula por regra. Em seguida, a função \texttt{create\_rules\_class}
+agrupa as regras de acordo com a classe, produzindo duas fórmulas:
+
+\begin{itemize}[noitemsep]
+    \item \texttt{class\_0}: disjunção (\texttt{Or}) das regras cuja folha
+    é a classe 0 (baixo risco);
+    \item \texttt{class\_1}: disjunção (\texttt{Or}) das regras cuja folha
+    é a classe 1 (alto risco).
+\end{itemize}
+
+\section{Testes iniciais}
+
+Antes de utilizar as fórmulas, são realizadas verificações de
+consistência com o Z3:
+
+\begin{enumerate}
+    \item \textbf{Domínios:} as restrições de domínio e categóricas são
+    satisfatíveis (\texttt{sat});
+    \item \textbf{Regras:} cada uma das 20 regras é individualmente
+    satisfatível junto às restrições, ou seja, nenhum caminho da árvore
+    é inalcançável;
+    \item \textbf{Cobertura:} a negação de \texttt{Or(class\_0, class\_1)}
+    é insatisfatível (\texttt{unsat}), isto é, toda entrada válida
+    pertence a alguma classe;
+    \item \textbf{Exclusividade:} a conjunção
+    \texttt{class\_0 $\wedge$ class\_1} é insatisfatível (\texttt{unsat}),
+    isto é, nenhuma entrada válida pertence às duas classes.
+\end{enumerate}
+
+\section{Validação com o \textit{scikit-learn}}
+
+Para verificar se a formalização preserva o comportamento da árvore, as
+previsões do modelo são comparadas com as obtidas pelo Z3. A função
+\texttt{classify\_with\_z3} fixa todas as variáveis com os valores de uma
+amostra e verifica a satisfatibilidade de \texttt{class\_0} e
+\texttt{class\_1}. A amostra é classificada na classe 0 quando apenas
+\texttt{class\_0} é satisfatível, e na classe 1 no caso oposto. Nos
+demais casos (incompatibilidade com os domínios, pertencimento às duas
+classes, ausência de cobertura ou resultado desconhecido), um erro é
+lançado.
+
+A comparação sobre todos os 28.495 registros resultou em equivalência de
+1,0000, com a seguinte matriz de confusão:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & Z3 = 0 & Z3 = 1 \\
+\midrule
+Modelo = 0 & 24135 & 0 \\
+Modelo = 1 & 0 & 4360 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Portanto, as classificações do Z3 são idênticas às da árvore para todo o
+conjunto de dados.
+
+\section{Compatibilidade do dataset com a restrição relacional}
+
+O notebook verifica se os registros do dataset satisfazem a restrição
+relacional. Para cada amostra, são fixados todos os valores e testadas
+primeiro as restrições de domínio e categóricas e, em seguida, as
+relacionais. Quando uma amostra viola a restrição relacional, são
+registrados os valores de \texttt{loan\_amnt}, \texttt{person\_income} e
+\texttt{loan\_percent\_income}, a razão calculada entre
+\texttt{loan\_amnt} e \texttt{person\_income} e a diferença em relação ao
+valor armazenado. O resultado é exportado em:
+
+\begin{center}
+\texttt{results/relational\_incompatibilities.csv}
+\end{center}
+
+\section{Funcionalidades}
+
+\subsection{Checagem de classes possíveis}
+
+A função \texttt{check\_possible\_classes} recebe uma amostra, possivelmente
+incompleta, e verifica quais classes são possíveis. As variáveis não
+informadas permanecem livres no solver. Os resultados possíveis, indicados
+no campo \texttt{status}, são:
+
+\begin{itemize}[noitemsep]
+    \item \texttt{solicitação aprovada}: apenas a classe 0 (baixo risco)
+    é possível;
+    \item \texttt{solicitação reprovada}: apenas a classe 1 (alto risco)
+    é possível;
+    \item \texttt{ambiguous}: ambas as classes são possíveis, o que ocorre
+    quando faltam informações;
+    \item \texttt{unclassified}: nenhuma classe é possível;
+    \item \texttt{invalid\_input}: a amostra é incompatível com os
+    domínios;
+    \item \texttt{unknown}: o Z3 não conseguiu determinar o resultado.
+\end{itemize}
+
+O campo \texttt{input\_type} indica se a amostra é completa ou
+incompleta. Se uma \textit{feature} inexistente for informada, a função
+lança um \texttt{ValueError}.
+
+Os testes realizados no notebook foram:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{p{7cm}p{6cm}}
+\toprule
+Entrada & Resultado \\
+\midrule
+Nenhuma informação & \texttt{ambiguous} (incompleta) \\
+Idade, renda e valor do empréstimo & \texttt{ambiguous} (incompleta) \\
+\texttt{person\_age = 15} & \texttt{invalid\_input} \\
+\textit{Feature} inexistente & \texttt{ValueError} \\
+Amostra completa do dataset & \texttt{solicitação reprovada} (completa) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Identificação de informações faltantes}
+
+Quando o resultado é \texttt{ambiguous}, a função
+\texttt{identify\_missing\_features} identifica as variáveis que ainda
+não foram informadas, permitindo que o sistema solicite informações
+adicionais ao usuário.
+
+\subsection{Explicações contrafactuais}
+
+A função \texttt{create\_counterfactual} busca a menor alteração na
+amostra que leva à classe 0 (baixo risco de inadimplência). Para isso, é
+utilizado o otimizador do Z3 com a minimização da distância entre a
+amostra original e a nova amostra. As variáveis numéricas têm a distância
+normalizada por uma escala, definida como a diferença entre os valores
+máximo e mínimo da variável no dataset. As demais variáveis contribuem
+com distância 1 quando seu valor é alterado.
+
+No teste realizado, uma amostra classificada como alto risco (classe 1)
+resultou na alteração de \texttt{person\_income} de 9.600 para 19.901, o
+que leva à classe 0.
+
+\subsection{Consultas de otimização}
+
+A função \texttt{optimize\_variable} responde a consultas como o maior (ou
+o menor) valor de uma variável, mantendo as demais informações inalteradas,
+para o qual a solicitação ainda é classificada como baixo risco
+(classe 0). A consulta respeita as decisões da árvore por utilizar a
+fórmula \texttt{class\_0}. Os estados de retorno são:
+
+\begin{itemize}[noitemsep]
+    \item \texttt{ok}: valor encontrado;
+    \item \texttt{incomplete\_input}: existem variáveis não informadas,
+    que são listadas no campo \texttt{missing};
+    \item \texttt{invalid\_input}: as informações são incompatíveis com as
+    restrições;
+    \item \texttt{no\_approval\_possible}: nenhum valor leva à classe 0;
+    \item \texttt{unbounded}: não há limite para o valor otimizado;
+    \item \texttt{unknown}: o Z3 não conseguiu determinar o resultado.
+\end{itemize}
+
+A função exige que todas as variáveis, exceto a otimizada, sejam
+informadas. Caso contrário, o resultado dependeria de uma escolha
+arbitrária do solver para os valores ausentes, o que poderia indicar baixo
+risco em uma situação que não ocorreria com os dados reais do solicitante.
+No teste realizado, a amostra continha apenas quatro informações e a
+função retornou \texttt{incomplete\_input}, listando as 15 variáveis
+restantes.
+
+\section{Conclusão}
+
+Portanto, foi realizada a formalização da árvore de decisão em lógica
+utilizando o Z3. Os testes de cobertura e exclusividade e a comparação
+com o modelo do \textit{scikit-learn}, com equivalência total, indicam que
+as fórmulas representam fielmente a árvore. Essa base permitiu implementar
+as consultas de classes possíveis, informações faltantes, explicações
+contrafactuais e otimização.
+
+\end{document}

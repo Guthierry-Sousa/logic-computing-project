@@ -18,3 +18,8 @@
 *.snm
 *.vrb
 *.xdv
+
+# Python
+
+*__pycache__
+*__init__.py
