@@ -1,68 +1,63 @@
 from z3 import *
 
-def create_counterfactual(sample, variables, domains, categorical_constraints, relational_constraints, class_0,scales):
-    optimizer = Optimize()
+IMMUTABLE_DEFAULT = ()  
 
-    new_variables = {feature: Const(feature + '_cf', variable.sort()) for feature, variable in variables.items()}
+def create_counterfactual(sample, ctx, immutable=IMMUTABLE_DEFAULT):
+    variables = ctx["variables"]
+    scales = ctx.get("scales", {})
 
-    substitutions = [(variables[feature], new_variables[feature]) for feature in variables]
+    opt = Optimize()
+    opt.set("timeout", 300000)
 
-    def replace_variables(expressions):
-        return [substitute(expression, *substitutions) for expression in expressions]
+    cf = {f: Const(f + "_cf", v.sort()) for f, v in variables.items()}
+    subs = [(variables[f], cf[f]) for f in variables]
 
-    new_domains = replace_variables(domains)
-    new_categorical = replace_variables(categorical_constraints)
-    new_relational = replace_variables(relational_constraints)
-    new_class_0 = substitute(class_0, *substitutions)
+    for key in ("domains", "categorical_constraints", "relational_constraints"):
+        for expr in ctx[key]:
+            opt.add(substitute(expr, *subs))
+    opt.add(substitute(ctx["class_0"], *subs))
 
-    optimizer.add(*new_domains)
-    optimizer.add(*new_categorical)
-    optimizer.add(*new_relational)
-    optimizer.add(new_class_0)
+    for f in immutable:
+        if f in sample:
+            opt.add(cf[f] == sample[f])
 
     distances = []
-
-    for feature, original_value in sample.items():
-
-        variable = new_variables[feature]
-        difference = variable - original_value
-
-        if feature in scales:
-            distance = If(difference >= 0, difference, -difference) / scales[feature]
+    for f, original in sample.items():
+        var = cf[f]
+        if is_bool(var):
+            distances.append(If(var != bool(original), 1, 0))
+        elif f in scales:
+            diff = var - original
+            distances.append(If(diff >= 0, diff, -diff) / scales[f])
         else:
-            distance = If(variable != original_value, 1, 0)
+            distances.append(If(var != original, 1, 0))
+    opt.minimize(Sum(distances))
 
-        distances.append(distance)
-
-    optimizer.minimize(Sum(distances))
-
-    result = optimizer.check()
-
+    result = opt.check()
+    if result == unknown:
+        return None   
     if result != sat:
         return None
 
-    model = optimizer.model()
+    model = opt.model()
+    changes = {}
+    for f, original in sample.items():
+        value = _to_python(model.eval(cf[f], model_completion=True))
+        if value != original:
+            changes[f] = {"original": original, "new": value}
+    return changes
 
-    counterfactual = {}
 
-    for feature, original_value in sample.items():
-
-        new_value = model.eval(new_variables[feature])
-
-        if is_int_value(new_value):
-            new_value = new_value.as_long()
-
-        elif is_rational_value(new_value):
-            new_value = float(
-                new_value.numerator_as_long() /
-                new_value.denominator_as_long()
-            )
-
-        if new_value != original_value:
-
-            counterfactual[feature] = {'original': original_value, 'new': new_value}
-
-    return counterfactual
+def _to_python(v):
+    if is_true(v):
+        return True
+    if is_false(v):
+        return False
+    if is_int_value(v):
+        return v.as_long()
+    if is_rational_value(v):
+        return round(v.numerator_as_long() / v.denominator_as_long(), 4)
+    return str(v)
 
 
 
