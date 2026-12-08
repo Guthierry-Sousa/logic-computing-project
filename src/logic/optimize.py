@@ -1,4 +1,4 @@
-from z3 import Optimize, Solver, sat, unsat, is_true, is_false, is_int_value, is_rational_value
+from z3 import Optimize, Solver, sat, unsat, is_true, is_false, is_int_value, is_rational_value, RealVal, ToReal, is_const, Z3_OP_UNINTERPRETED
 
 def _to_python(value):
     if is_true(value):
@@ -55,4 +55,64 @@ def optimize_variable(sample, target, variables, domains, categorical_constraint
     return {
         'status': 'ok',
         'value': _to_python(model.eval(variables[target], model_completion=True)),
+    }
+
+LOAN_MIN = 500
+LOAN_MAX = 35000
+
+
+def _features_used(expr):
+    if is_const(expr) and expr.decl().kind() == Z3_OP_UNINTERPRETED:
+        return {expr.decl().name()}
+    names = set()
+    for child in expr.children():
+        names |= _features_used(child)
+    return names
+
+
+def max_loan_amount(sample, variables, domains, categorical_constraints,
+                    class_0, class_1, timeout_ms=10000):
+
+    fixed = {f: v for f, v in sample.items()
+             if f not in ('loan_amnt', 'loan_percent_income')}
+
+    needed = _features_used(class_0) | _features_used(class_1) | {'person_income'}
+    needed -= {'loan_amnt', 'loan_percent_income'}
+    missing = sorted(needed - set(fixed))
+    if missing:
+        return {'status': 'incomplete_input', 'missing': missing}
+
+    amount = variables['loan_amnt']
+
+    base = list(domains) + list(categorical_constraints)
+    base += [variables[f] == v for f, v in fixed.items()]
+    base.append(ToReal(amount) ==
+                variables['loan_percent_income'] * RealVal(str(fixed['person_income'])))
+    base += [amount >= LOAN_MIN, amount <= LOAN_MAX]
+
+    solver = Solver()
+    solver.add(*base)
+    if solver.check() != sat:
+        return {'status': 'invalid_input'}
+
+    opt = Optimize()
+    opt.set("timeout", timeout_ms)
+    opt.add(*base)
+    opt.add(class_0)
+    opt.maximize(amount)
+    result = opt.check()
+
+    if result == unsat:
+        return {'status': 'no_approval_possible'}
+    if result != sat:
+        return {'status': 'unknown'}
+
+    value = opt.model().eval(amount, model_completion=True).as_long()
+
+    solver.add(amount < value, class_1)
+    return {
+        'status': 'ok',
+        'value': value,
+        'dataset_limit': value == LOAN_MAX,
+        'has_rejected_below': solver.check() == sat,
     }

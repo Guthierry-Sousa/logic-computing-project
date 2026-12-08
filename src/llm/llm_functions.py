@@ -3,6 +3,7 @@ import ollama
 from z3 import is_bool, is_int
 from src.classification.check import check_possible_classes
 from src.logic.counterfactual import create_counterfactual
+from src.logic.optimize import max_loan_amount
 
 MODEL = 'qwen3:4b'
 
@@ -54,6 +55,13 @@ REGRAS:
    Só chame `gerar_contrafactual` se o usuário aceitar ou perguntar.
 8. Ao explicar o contrafactual, use APENAS os valores do campo `alteracoes`
    (original -> novo). Não invente outras sugestões.
+9. Se o usuário perguntar o MAIOR valor que pode pedir, chame `calcular_valor_maximo`
+   (não use `avaliar_emprestimo` e não calcule o valor você mesmo).
+   - 'ok': informe `valor_maximo`. Se `limite_do_dataset` for true, diga que é o maior
+     valor que o modelo analisa. Se `ha_valores_menores_reprovados` for true, avise
+     que nem todo valor abaixo do máximo é aprovado.
+   - 'incomplete_input': peça os campos de `missing_features`.
+   - 'no_approval_possible': diga que nenhum valor seria aprovado com esses dados.
 """
 
 
@@ -127,7 +135,7 @@ def args_to_sample(args, variables):
 
     if ("loan_amnt" in sample and "person_income" in sample
             and "loan_percent_income" in variables and sample["person_income"]):
-        sample["loan_percent_income"] = round(sample["loan_amnt"] / sample["person_income"], 2)
+        sample["loan_percent_income"] = sample["loan_amnt"] / sample["person_income"]
     return sample
 
 
@@ -177,6 +185,43 @@ def gerar_contrafactual(session, **logic_context):
         return {"status": "sem_solucao"}
     return {"status": "ok", "alteracoes": humanize(changes)}
 
+def calcular_valor_maximo(args, variables, domains, categorical_constraints,
+                          class_0, class_1, **_):
+    args = clean_args(args)
+    args.pop("loan_amnt", None)
+    try:
+        sample = args_to_sample(args, variables)
+        result = max_loan_amount(sample, variables, domains, categorical_constraints,
+                                 class_0, class_1)
+    except ValueError as e:
+        return {"status": "erro_de_entrada", "message": str(e)}
+
+    if result["status"] == "incomplete_input":
+        missing = sorted({_group_of(f) or f for f in result["missing"]})
+        return {"status": "incomplete_input", "missing_features": missing}
+    if result["status"] == "ok":
+        return {"status": "ok",
+                "valor_maximo": result["value"],
+                "limite_do_dataset": result["dataset_limit"],
+                "ha_valores_menores_reprovados": result["has_rejected_below"]}
+    return result
+
+
+def make_max_tool(evaluate_tool):
+    props = dict(evaluate_tool["function"]["parameters"]["properties"])
+    props.pop("loan_amnt", None)
+    return {
+        "type": "function",
+        "function": {
+            "name": "calcular_valor_maximo",
+            "description": (
+                "Calcula o MAIOR valor de empréstimo que seria aprovado, mantendo os "
+                "demais dados do usuário. Envie apenas os campos informados "
+                "explicitamente; omita os demais."
+            ),
+            "parameters": {"type": "object", "properties": props, "required": []},
+        },
+    }
 
 def make_tool(variables):
     return {
@@ -212,7 +257,7 @@ COUNTERFACTUAL_TOOL = {
 
 
 def available_tools(evaluate_tool, session):
-    tools = [evaluate_tool]
+    tools = [evaluate_tool, make_max_tool(evaluate_tool)]
     if session.rejected:
         tools.append(COUNTERFACTUAL_TOOL)
     return tools
@@ -224,7 +269,7 @@ def chat_turn(messages, evaluate_tool, session, logic_context):
             model=MODEL,
             messages=[{"role": "system", "content": SYSTEM_PROMPT}] + messages,
             tools=available_tools(evaluate_tool, session),
-            options={"temperature": 0, "num_ctx": 8192},
+            options={"temperature": 0, "num_ctx": 8192}
         )
         msg = response.message
         messages.append(msg)
@@ -239,6 +284,9 @@ def chat_turn(messages, evaluate_tool, session, logic_context):
             if name == "avaliar_emprestimo":
                 print("DEBUG args:", args)
                 out = avaliar_emprestimo(args, session=session, **logic_context)
+            elif name == "calcular_valor_maximo":
+                print("DEBUG args:", args)
+                out = calcular_valor_maximo(args, **logic_context)
             elif name == "gerar_contrafactual":
                 out = gerar_contrafactual(session=session, **logic_context)
             else:
