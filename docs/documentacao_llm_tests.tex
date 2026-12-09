@@ -1,0 +1,282 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\title{Documentação - Testes com LLM}
+\author{Lógica para Computação}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Objetivo}
+
+Este documento descreve as etapas realizadas no notebook
+\texttt{llm\_tests.ipynb}, responsável pelos testes funcionais da
+integração entre o modelo de linguagem (LLM) e o sistema de análise
+lógica de risco de crédito.
+
+O objetivo é verificar a capacidade da LLM de interpretar solicitações
+em linguagem natural, identificar as informações fornecidas pelo
+usuário e utilizar as ferramentas disponíveis para executar as
+operações correspondentes.
+
+A classificação das solicitações e as operações de otimização são
+realizadas pelo sistema lógico baseado no solver Z3. A LLM atua como
+interface de interação, não sendo responsável por determinar
+autonomamente os resultados.
+
+\section{Preparação do ambiente}
+
+Inicialmente, o notebook configura o caminho do projeto para permitir
+a importação dos módulos implementados no diretório \texttt{src/}.
+
+Em seguida, são importadas as funções responsáveis pela inicialização
+do contexto lógico, definição das ferramentas e gerenciamento das
+interações:
+
+\begin{itemize}[noitemsep]
+    \item \texttt{load\_logic\_context}: carrega as variáveis,
+    restrições e regras necessárias para as operações com Z3;
+    \item \texttt{make\_tool}: constrói a definição da ferramenta
+    disponibilizada à LLM;
+    \item \texttt{chat\_turn}: gerencia uma interação entre o usuário,
+    a LLM e as ferramentas;
+    \item \texttt{Session}: mantém informações relacionadas ao estado
+    da solicitação durante a interação.
+\end{itemize}
+
+\section{Gerenciamento das interações}
+
+A função \texttt{chat\_turn} é responsável por controlar o fluxo de
+comunicação entre a LLM e as ferramentas do sistema.
+
+O processo ocorre da seguinte maneira:
+
+\begin{enumerate}
+    \item A mensagem do usuário é adicionada ao histórico da conversa.
+    \item A LLM recebe o histórico, as instruções do sistema e as
+    definições das ferramentas disponíveis.
+    \item Caso a LLM solicite a execução de uma ferramenta, a função
+    identifica qual operação deve ser realizada.
+    \item A ferramenta correspondente é executada utilizando o
+    contexto lógico e, quando necessário, o estado da sessão.
+    \item O resultado da execução é convertido para JSON e adicionado
+    ao histórico como uma mensagem de ferramenta.
+    \item A LLM recebe o resultado e pode produzir uma resposta
+    direcionada ao usuário ou solicitar outra operação.
+\end{enumerate}
+
+Esse fluxo permite que a LLM utilize os resultados produzidos pelo
+sistema lógico para construir suas respostas, mantendo a separação
+entre interpretação da linguagem natural e execução das operações
+formais.
+
+\section{Testes funcionais}
+
+O notebook organiza os testes em quatro funcionalidades principais.
+
+\subsection{Solicitações de empréstimo}
+
+Nesta etapa, são testadas solicitações que apresentam informações
+sobre o solicitante e o empréstimo desejado.
+
+São utilizados dois cenários:
+
+\begin{itemize}
+    \item \textbf{Cenário 1:} solicitante com 40 anos, renda anual de
+    120 mil, 12 anos de experiência profissional, imóvel próprio,
+    empréstimo de 8 mil, taxa de juros de 7\%, histórico de crédito
+    de 15 anos, ausência de inadimplência e classificação de risco A.
+
+    \item \textbf{Cenário 2:} solicitante com 23 anos, renda anual de
+    25 mil, um ano de experiência profissional, imóvel alugado,
+    empréstimo de 20 mil, taxa de juros de 17\%, histórico de crédito
+    de dois anos, ocorrência anterior de inadimplência e classificação
+    de risco E.
+\end{itemize}
+
+O objetivo é verificar se a LLM consegue extrair as características
+informadas e encaminhar a solicitação para avaliação pelo sistema
+lógico.
+
+A classificação resultante deve ser interpretada como baixo ou alto
+risco de inadimplência, de acordo com as classes definidas no modelo.
+
+\subsection{Solicitações com informações incompletas}
+
+Esta funcionalidade verifica o comportamento do sistema quando o
+usuário fornece apenas parte das informações necessárias para a
+avaliação.
+
+São utilizados diferentes cenários, incluindo:
+
+\begin{itemize}
+    \item Solicitação genérica, sem informações adicionais sobre o
+    solicitante ou o empréstimo.
+    \item Solicitação contendo apenas idade, renda anual e situação
+    de moradia.
+    \item Interação em múltiplos turnos, na qual o usuário fornece
+    inicialmente características pessoais e, posteriormente,
+    complementa os dados com informações sobre o empréstimo e o
+    histórico de crédito.
+\end{itemize}
+
+O objetivo é verificar se a LLM consegue identificar informações
+ausentes, solicitar dados adicionais e preservar as informações
+fornecidas anteriormente.
+
+Essa funcionalidade também permite avaliar se o sistema consegue
+trabalhar com solicitações construídas progressivamente, sem exigir
+que o usuário informe todos os atributos em uma única mensagem.
+
+\subsection{Explicações e alterações para alcançar baixo risco}
+
+Nesta etapa, é testada a capacidade do sistema de auxiliar o usuário
+a compreender uma classificação de alto risco e identificar
+modificações que possam resultar em uma classificação de baixo risco.
+
+O cenário inicial considera um solicitante com:
+
+\begin{itemize}
+    \item 23 anos de idade;
+    \item renda anual de 25 mil;
+    \item um ano de experiência profissional;
+    \item imóvel alugado;
+    \item empréstimo pessoal de 20 mil;
+    \item taxa de juros de 17\%;
+    \item histórico de crédito de dois anos;
+    \item ocorrência anterior de inadimplência;
+    \item classificação de risco E.
+\end{itemize}
+
+A partir dessa solicitação, são realizadas duas interações:
+
+\begin{enumerate}
+    \item O usuário pergunta quais características pode modificar
+    para alcançar uma classificação de baixo risco.
+    \item O usuário informa uma alteração na situação de moradia,
+    passando a possuir um imóvel financiado.
+\end{enumerate}
+
+O objetivo é verificar a utilização das ferramentas de explicação
+e geração de contrafactuais, além da atualização do estado da
+solicitação após novas informações.
+
+\subsection{Consultas de otimização}
+
+A última funcionalidade testa a utilização de consultas de otimização
+para determinar o maior valor de empréstimo compatível com uma
+classificação de baixo risco.
+
+O cenário considera um solicitante com 30 anos, renda anual de
+60 mil, ausência de inadimplência anterior, cinco anos de experiência
+profissional, imóvel alugado e classificação de risco B.
+
+Também são informadas a finalidade do empréstimo, correspondente
+à educação, e a solicitação para encontrar o maior valor possível
+sem alcançar a classe de alto risco.
+
+Nessa operação, o valor do empréstimo é tratado como a variável
+a ser otimizada pelo Z3, enquanto as demais características
+informadas pelo usuário são mantidas fixas.
+
+O objetivo é verificar se a LLM identifica corretamente uma consulta
+de otimização e aciona a ferramenta correspondente, em vez de
+realizar apenas uma classificação convencional da solicitação.
+
+\section{Exemplos de consultas e respostas}
+
+A seguir, são apresentados dois exemplos de interação entre o
+usuário, a LLM e o sistema lógico.
+
+\subsection{Solicitação de baixo risco}
+
+\textbf{Consulta:}
+
+\begin{quote}
+Tenho 40 anos, renda anual de 120 mil, trabalho há 12 anos,
+possuo casa própria e quero um empréstimo de 8 mil para
+reforma, com taxa de juros de 7\%.
+\end{quote}
+
+\textbf{Retorno do Z3:}
+
+\begin{verbatim}
+class_0: sat
+class_1: unsat
+status: solicitacao aprovada (baixo risco)
+\end{verbatim}
+
+\textbf{Resposta da LLM:}
+
+\begin{quote}
+Sua solicitação de empréstimo foi aprovada com baixo risco
+de inadimplência! Parabéns pela aprovação. Você pode usar
+o empréstimo de 8.000 para reforma da casa.
+\end{quote}
+
+\subsection{Solicitação de alto risco}
+
+\textbf{Consulta:}
+
+\begin{quote}
+Tenho 23 anos, renda anual de 25 mil, trabalho há um ano,
+moro de aluguel e quero um empréstimo pessoal de 20 mil,
+com taxa de juros de 17\%.
+\end{quote}
+
+\textbf{Retorno do Z3:}
+
+\begin{verbatim}
+class_0: unsat
+class_1: sat
+status: solicitacao reprovada (alto risco)
+\end{verbatim}
+
+\textbf{Resposta da LLM:}
+
+\begin{quote}
+Sua solicitação foi reprovada devido a alto risco de
+inadimplência. Para que possa ser aprovada, precisamos
+ajustar alguns dados. Deseja que eu mostre quais
+alterações mínimas são necessárias?
+\end{quote}
+
+\section{Considerações finais}
+
+O notebook \texttt{llm\_tests.ipynb} é utilizado para avaliar
+a integração entre a interface conversacional e o sistema lógico
+de análise de risco de crédito.
+
+Os testes contemplam solicitações completas e incompletas,
+interações em múltiplos turnos, geração de contrafactuais e
+consultas de otimização.
+
+A arquitetura mantém a LLM responsável pela interpretação das
+mensagens e seleção das ferramentas, enquanto o Z3 executa
+as operações formais e fornece os resultados utilizados na
+construção das respostas.
+
+Dessa forma, o notebook permite verificar o funcionamento
+integrado dos componentes desenvolvidos nas etapas anteriores
+do projeto.
+
+\end{document}

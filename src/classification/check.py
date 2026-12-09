@@ -57,21 +57,20 @@ def check_possible_classes(sample, variables, domains, categorical_constraints, 
         'class_0': str(result_0),
         'class_1': str(result_1),
         'status': status,
-        'input_type': 'complete' if set(sample) == set(variables) else 'incomplete'}
+        'input_type': 'complete' if set(sample) == set(variables) else 'incomplete',
+        'missing_features': identify_missing_features(sample, variables) if status == 'ambiguous' else 'Nenhuma'}
 
 
 def identify_missing_features(sample, variables):
 
-    missing_features = sorted(set(variables) - set(sample))
+    missing_features = sorted(set(variables) - set(sample) - {'loan_status'})
 
-    for i,feature in enumerate(missing_features):
+    for i, feature in enumerate(missing_features):
 
         if 'person_home_ownership_' in feature:
-
             missing_features[i] = 'person_home_ownership'
 
         if 'loan_intent_' in feature:
-
             missing_features[i] = 'loan_intent'
 
     return set(missing_features)
