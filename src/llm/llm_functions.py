@@ -62,6 +62,7 @@ REGRAS:
      que nem todo valor abaixo do máximo é aprovado.
    - 'incomplete_input': peça os campos de `missing_features`.
    - 'no_approval_possible': diga que nenhum valor seria aprovado com esses dados.
+10. Se perceber que faltam informações sobre os dados (informações incompletas), mesmo assim chame a ferramenta mais apropriada pois apenas com essas informações pode funcionar.
 """
 
 
@@ -210,16 +211,25 @@ def calcular_valor_maximo(args, variables, domains, categorical_constraints,
 def make_max_tool(evaluate_tool):
     props = dict(evaluate_tool["function"]["parameters"]["properties"])
     props.pop("loan_amnt", None)
+
     return {
         "type": "function",
         "function": {
             "name": "calcular_valor_maximo",
             "description": (
-                "Calcula o MAIOR valor de empréstimo que seria aprovado, mantendo os "
-                "demais dados do usuário. Envie apenas os campos informados "
-                "explicitamente; omita os demais."
+                "OBRIGATÓRIO quando o usuário perguntar pelo maior valor "
+                "de empréstimo que pode solicitar, pelo limite máximo de "
+                "crédito ou por quanto pode pegar emprestado mantendo baixo "
+                "risco de inadimplência. Calcula o maior loan_amnt possível "
+                "mantendo as demais características informadas. "
+                "Não utilize avaliar_emprestimo para essa finalidade. "
+                "Envie apenas os campos explicitamente informados pelo usuário."
             ),
-            "parameters": {"type": "object", "properties": props, "required": []},
+            "parameters": {
+                "type": "object",
+                "properties": props,
+                "required": []
+            },
         },
     }
 
@@ -262,6 +272,14 @@ def available_tools(evaluate_tool, session):
         tools.append(COUNTERFACTUAL_TOOL)
     return tools
 
+def debug_tool_result(name, args, result):
+    print(f"\n{'='*50}")
+    print(f"TOOL: {name}")
+    print(f"ARGUMENTOS: {json.dumps(args, ensure_ascii=False, indent=2)}")
+    print(f"RETORNO DO Z3:")
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    print(f"{'='*50}\n")
+
 
 def chat_turn(messages, evaluate_tool, session, logic_context):
     while True:
@@ -282,18 +300,21 @@ def chat_turn(messages, evaluate_tool, session, logic_context):
             args = dict(call.function.arguments)
 
             if name == "avaliar_emprestimo":
-                print("DEBUG args:", args)
                 out = avaliar_emprestimo(args, session=session, **logic_context)
+
             elif name == "calcular_valor_maximo":
-                print("DEBUG args:", args)
                 out = calcular_valor_maximo(args, **logic_context)
+
             elif name == "gerar_contrafactual":
                 out = gerar_contrafactual(session=session, **logic_context)
+
             else:
                 out = {"status": "erro", "message": "ferramenta desconhecida"}
+
+            debug_tool_result(name, args, out)
 
             messages.append({
                 "role": "tool",
                 "tool_name": name,
-                "content": json.dumps(out, ensure_ascii=False),
+                "content": json.dumps(out, ensure_ascii=False, default=str),
             })
