@@ -40,7 +40,7 @@ REGRAS:
 1. A decisão (baixo risco/alto risco) vem EXCLUSIVAMENTE da ferramenta `avaliar_emprestimo`.
    Nunca decida, estime ou sugira probabilidades por conta própria.
 2. Extraia da conversa apenas valores que o usuário disse explicitamente.
-   NUNCA invente, assuma ou use valores padrão para campos não informados.
+   NUNCA invente, assuma ou use valores padrão para campos não informados. Nunca exiba calculos internos aos usuários.
 3. A cada chamada, inclua TODOS os dados já informados em turnos anteriores.
 4. Interprete o campo `status` do resultado:
    - 'solicitação aprovada (baixo risco...)' ou 'solicitação reprovada (alto risco...)':
@@ -63,6 +63,7 @@ REGRAS:
    - 'incomplete_input': peça os campos de `missing_features`.
    - 'no_approval_possible': diga que nenhum valor seria aprovado com esses dados.
 10. Se perceber que faltam informações sobre os dados (informações incompletas), mesmo assim chame a ferramenta mais apropriada pois apenas com essas informações pode funcionar.
+11. Inclua todos os dados informados pelo usuário, não deixe passar nenhum.
 """
 
 
@@ -311,7 +312,7 @@ def chat_turn(messages, evaluate_tool, session, logic_context):
             else:
                 out = {"status": "erro", "message": "ferramenta desconhecida"}
 
-            debug_tool_result(name, args, out)
+            #debug_tool_result(name, args, out)
 
             messages.append({
                 "role": "tool",
