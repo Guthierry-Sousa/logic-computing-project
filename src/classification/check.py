@@ -57,7 +57,7 @@ def check_possible_classes(sample, variables, domains, categorical_constraints, 
         'class_0': str(result_0),
         'class_1': str(result_1),
         'status': status,
-        'input_type': 'complete' if set(sample) == set(variables) else 'incomplete',
+        'input_type': 'complete' if set(sample) == (set(variables) - {'loan_status'}) else 'incomplete',
         'missing_features': identify_missing_features(sample, variables) if status == 'ambiguous' else 'Nenhuma'}
 
 
