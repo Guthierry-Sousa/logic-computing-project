@@ -1,5 +1,7 @@
 from z3 import *
 
+IGNORED_FEATURES = {'loan_status', 'loan_percent_income'}
+
 def check_possible_classes(sample, variables, domains, categorical_constraints, relational_constraints , class_0, class_1):
 
     invalid_features = set(sample) - set(variables)
@@ -53,17 +55,19 @@ def check_possible_classes(sample, variables, domains, categorical_constraints, 
     else:
         status = 'unknown'
 
+    missing = identify_missing_features(sample, variables)
     return {
         'class_0': str(result_0),
         'class_1': str(result_1),
         'status': status,
-        'input_type': 'complete' if set(sample) == (set(variables) - {'loan_status'}) else 'incomplete',
-        'missing_features': identify_missing_features(sample, variables) if status == 'ambiguous' else 'Nenhuma'}
+        'input_type': 'complete' if not missing else 'incomplete',
+        'missing_features': missing if status == 'ambiguous' else 'Nenhuma',
+    }
 
 
 def identify_missing_features(sample, variables):
 
-    missing_features = sorted(set(variables) - set(sample) - {'loan_status'})
+    missing_features = sorted(set(variables) - set(sample) - IGNORED_FEATURES)
 
     for i, feature in enumerate(missing_features):
 
